@@ -14,7 +14,6 @@ The whole game, including graphics, mouse input, input validation, equation eval
   <img src="docs/win.png" alt="Victory screen" width="32%">
 </p>
 
-<p align="center"><em>Captured from the real game running in DOSBox: the first guess shows 9 is right and + and = are misplaced, which narrows the answer to <code>96+9=105</code> by the third try.</em></p>
 
 ---
 
