@@ -1,87 +1,102 @@
-# Numblere - Mathematical Guessing Game
+# Numberle: a Wordle-style math game written in 8086 Assembly
 
-## Overview
-Numblere was my **first-ever project**, a high school project I worked on in **2022**, built using **Assembly (8086)**. This game is a **mathematical guessing game**, inspired by Wordle, but with **equations instead of words**. Players must guess the correct mathematical equation using numbers and operators while receiving **color-coded feedback** on their guesses.
+**Guess the hidden equation in 5 tries.** Numberle takes the idea behind Wordle and swaps words for arithmetic: each guess is an 8-character equation like `9*4+2=38`, and every tile comes back colored to show how close you are.
 
+The whole game, including graphics, mouse input, input validation, equation evaluation and randomness, is written from scratch in **~1,400 lines of x86 real-mode Assembly**, with no libraries and no high-level language. I built it in **10th grade (2022)** as my first real programming project.
 
-## Features
-- **Mathematical Guessing Gameplay**:
-  - Players attempt to guess a **random equation**.
-  - Feedback colors indicate correct/misplaced numbers and operators.
-  - Equations follow specific rules (e.g., exactly one '=', no remainder in division).
-
-- **Graphical User Interface (GUI)**:
-  - **VGA Mode (13h)** for graphical rendering.
-  - **Mouse-based input** using **interrupt 33h**.
-  - **Keyboard support** for confirmation.
-  
-- **Random Equation Selection**:
-  - Equations are **randomly selected** from a predefined list.
-  - Uses the **BIOS timer (interrupt 1Ah, 40h:6Ch) for randomization**.
-
-- **Win/Loss Handling**:
-  - Players have a **limited number of attempts**.
-  - Displays **victory or defeat screens**.
-  - Option to **restart or exit** after finishing a round.
+<!--
+  Screenshots / demo GIF go here, for example:
+  ![Gameplay](docs/gameplay.gif)
+-->
 
 ---
 
-## Installation & Setup
-To run Numblere, follow these steps:
+## Why this project is interesting
 
-### 1. Install DOSBox
-Numblere runs in a **DOS environment**. Install **DOSBox** on your system:
-- [Download DOSBox](https://www.dosbox.com/download.php?main=1)
+Writing a game in Assembly means there is nothing to lean on. Everything a game engine or standard library would normally hand you had to be built by hand:
 
-### 2. Compile the Assembly Code
-You need **TASM (Turbo Assembler) and TLINK (Turbo Linker)** to compile the game.
+| Problem | How it's solved in Numberle |
+|---|---|
+| Drawing the board | Switches the VGA card to **mode 13h** (320×200, 256 colors) and plots every pixel of every tile through BIOS `int 10h` |
+| Mouse input | Talks to the mouse driver through **`int 33h`**, then hit-tests the click against hand-computed button rectangles |
+| Parsing a guess | Validates the 8 characters: no operator at the start or end, no two operators in a row, exactly one `=`, no division by zero |
+| Evaluating math | Converts digit sequences into 16-bit numbers and evaluates up to two operations left to right with `add`, `sub`, `mul` and `div` |
+| Scoring | Compares the guess to the secret equation and colors each tile green, yellow or gray |
+| Randomness | Seeds from the **BIOS tick counter** at `0040:006C` to pick one of 16 built-in equations |
+| Timing | Builds a delay routine on the same 55 ms BIOS clock tick to debounce clicks |
 
-1. Open **DOSBox** and navigate to the directory where `Numblere.asm` is located.
-2. Run the following commands to assemble and link the file:
+It also uses a structured, procedural design: about 15 procedures that pass arguments on the stack using `bp`-based stack frames and clean up with `ret n`.
+
+---
+
+## How to play
+
+1. Read the rules on the start screen and press **Space**.
+2. Click the on-screen **digit (0–9)** and **operator (+ − × ÷ =)** buttons to build an 8-character equation.
+3. Click **Enter** to submit. Click **Delete** to remove the last character.
+4. Each tile changes color:
+   - 🟩 **Green**: right character, right spot
+   - 🟨 **Yellow**: the character is in the equation, but in a different spot
+   - ⬛ **Gray**: the character isn't in the equation
+5. Solve it within **5 guesses** to win. Then press **Y** to play again or **N** to quit.
+
+### Equation rules
+
+- Every guess must be a valid, true equation that is exactly 8 characters long.
+- Operations are evaluated **left to right** (no order of operations).
+- All numbers are positive integers, and division has no remainder.
+- Exactly one `=`, with a single number on its right side.
+
+Example answers: `9*4+2=38`, `12-4-2=6`, `99*4=396`.
+
+---
+
+## Tech stack
+
+- **Language:** x86 Assembly (8086, 16-bit real mode), TASM *Ideal* syntax
+- **Toolchain:** Turbo Assembler (TASM) and Turbo Linker (TLINK)
+- **Runtime:** MS-DOS, run today in [DOSBox](https://www.dosbox.com/)
+- **Interfaces used:** BIOS video (`int 10h`), keyboard (`int 16h`), DOS services (`int 21h`), mouse driver (`int 33h`), BIOS data area timer
+
+---
+
+## Running it
+
+1. Install [DOSBox](https://www.dosbox.com/download.php?main=1).
+2. Put `Numblere.asm` in a folder together with `TASM.EXE` and `TLINK.EXE`, then mount that folder in DOSBox:
+   ```dos
+   mount c C:\path\to\folder
+   c:
+   ```
+3. Assemble, link and run:
    ```dos
    tasm Numblere.asm
    tlink Numblere.obj
+   Numblere.exe
    ```
 
-### 3. Run the Game
-Once compiled, run the game using:
-```dos
-Numblere.exe
-```
-This will launch the graphical game interface inside DOSBox.
+---
+
+## Code tour
+
+Everything lives in [`Numblere.asm`](Numblere.asm). The main procedures:
+
+| Procedure | What it does |
+|---|---|
+| `Game_Starter` | Prints the welcome screen and rules |
+| `The_Great_Reset` | Resets game state and picks a new secret equation |
+| `RandomEq` | Chooses an equation using the BIOS tick counter |
+| `printButtonsAndSlots` | Generic filled-rectangle drawer used for every tile and button |
+| `PrintOutPutBoard`, `PrintInputRow1/2` | Draw the 5×8 guess grid and the on-screen keypad |
+| `MouseInput` | Waits for a click, works out which button was hit and records the character |
+| `PrintBoxOutput` | Draws a character into the next tile in the given color |
+| `checkInputEq` | Validates the guess's structure |
+| `calcEq` | Parses the numbers and checks that the equation is actually true |
+| `checkEqplacement` | Scores the guess and colors each tile |
+| `DoDelay` | Busy-waits a set number of 55 ms timer ticks |
 
 ---
 
-## Gameplay Rules
-1. **Each guess must be a valid mathematical equation**.
-2. **Operators must be placed correctly** (e.g., no consecutive operators, must have one `=`).
-3. **Numbers must be positive integers**.
-4. **No remainder in division** (integer division only).
-5. **Feedback colors**:
-   -  **Green** = Correct number in the correct place.
-   -  **Yellow** = Number exists but is misplaced.
-   -  **Black** = Number/operator does not exist in the equation.
+## What I learned
 
----
-
-## Controls
-- **Mouse Click**: Select numbers and operators.
-- **Enter**: Submit the equation.
-- **Delete**: Clear the current input.
-- **Y**: Play again after winning/losing.
-- **N**: Exit the game.
-
----
-
-## File Structure
-```
-├── Numblere.asm   # Assembly source code
-├── Numblere.exe   # Compiled executable (generated after running TLINK)
-├── Numblere.obj   # Object file (generated after running TASM)
-```
-
----
-
-## Contact
-For any questions or feedback, feel free to reach out!
-
+This was the project where I learned how a computer actually works underneath higher-level languages: registers, memory segments, the stack and calling conventions, interrupts, and pixel-level graphics. Building a complete, playable game at that level, with input validation and real game logic, taught me to break a big problem into small procedures and to reason carefully about every byte of state.
