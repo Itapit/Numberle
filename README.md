@@ -4,10 +4,17 @@
 
 The whole game, including graphics, mouse input, input validation, equation evaluation and randomness, is written from scratch in **~1,400 lines of x86 real-mode Assembly**, with no libraries and no high-level language. I built it in **10th grade (2022)** as my first real programming project.
 
-<!--
-  Screenshots / demo GIF go here, for example:
-  ![Gameplay](docs/gameplay.gif)
--->
+<p align="center">
+  <img src="docs/demo.gif" alt="Numberle gameplay demo: three guesses solving 96+9=105" width="640">
+</p>
+
+<p align="center">
+  <img src="docs/rules.png" alt="Rules screen" width="32%">
+  <img src="docs/gameplay.png" alt="Board with color-coded guesses" width="32%">
+  <img src="docs/win.png" alt="Victory screen" width="32%">
+</p>
+
+<p align="center"><em>Captured from the real game running in DOSBox: the first guess shows 9 is right and + and = are misplaced, which narrows the answer to <code>96+9=105</code> by the third try.</em></p>
 
 ---
 
@@ -37,7 +44,7 @@ It also uses a structured, procedural design: about 15 procedures that pass argu
 4. Each tile changes color:
    - 🟩 **Green**: right character, right spot
    - 🟨 **Yellow**: the character is in the equation, but in a different spot
-   - ⬛ **Gray**: the character isn't in the equation
+   - ⬛ **Dark gray**: the character isn't in the equation
 5. Solve it within **5 guesses** to win. Then press **Y** to play again or **N** to quit.
 
 ### Equation rules
